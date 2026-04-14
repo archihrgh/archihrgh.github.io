@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SERA Wall Core — Control Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:      #050A0F;
+  --bg2:     #080E15;
+  --panel:   #0A1520;
+  --border:  #0D2235;
+  --blue:    #00C8FF;
+  --blue2:   #0066AA;
+  --blue3:   #001F3A;
+  --green:   #00FF9D;
+  --yellow:  #FFD600;
+  --red:     #FF3A3A;
+  --orange:  #FF7A00;
+  --white:   #E8F4FF;
+  --dim:     #3A6080;
+  --font-d:  'Rajdhani', sans-serif;
+  --font-b:  'Noto Sans KR', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{
+  background:var(--bg);
+  color:var(--white);
+  font-family:var(--font-b);
+  display:flex; flex-direction:column;
+}
+
+/* 배경 효과 */
+body::before{
+  content:'';position:fixed;inset:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 50%, rgba(0,200,255,0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 60% at 80% 30%, rgba(0,255,157,0.03) 0%, transparent 60%),
+    repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(13,34,53,0.6) 40px),
+    repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(13,34,53,0.6) 40px);
+  pointer-events:none; z-index:0;
+}
+
+/* ── HEADER ── */
+header{
+  position:relative;z-index:10;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 24px;
+  background:rgba(5,10,15,0.97);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-hex{
+  width:32px;height:32px;
+  background:var(--blue);
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display:flex;align-items:center;justify-content:center;
+  animation:hex-pulse 3s ease-in-out infinite;
+}
+@keyframes hex-pulse{0%,100%{filter:brightness(1);}50%{filter:brightness(1.4);}}
+.logo-hex span{font-family:var(--font-d);font-size:11px;font-weight:700;color:var(--bg);letter-spacing:1px;}
+.logo-name{font-family:var(--font-d);font-size:20px;font-weight:700;letter-spacing:4px;color:var(--blue);}
+.logo-sub{font-size:9px;color:var(--dim);letter-spacing:3px;margin-top:1px;}
+
+.header-center{
+  display:flex;align-items:center;gap:32px;
+}
+.hc-stat{text-align:center;}
+.hc-label{font-size:9px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;}
+.hc-val{font-family:var(--font-d);font-size:18px;font-weight:700;line-height:1.1;}
+.hc-val.good{color:var(--green);}
+.hc-val.warn{color:var(--yellow);}
+.hc-val.bad{color:var(--red);}
+.hc-sep{width:1px;height:32px;background:var(--border);}
+
+.header-right{display:flex;align-items:center;gap:16px;}
+.sys-status{
+  display:flex;align-items:center;gap:6px;
+  font-family:var(--font-d);font-size:11px;letter-spacing:2px;
+  padding:4px 12px;border:1px solid var(--border);border-radius:2px;
+}
+.sys-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+.clock{font-family:var(--font-d);font-size:15px;letter-spacing:3px;color:var(--white);}
+
+/* ── TABS ── */
+.tabs{
+  position:relative;z-index:10;
+  display:flex;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.tab{
+  padding:8px 28px;
+  font-family:var(--font-d);font-size:12px;letter-spacing:2px;
+  color:var(--dim);cursor:pointer;
+  border-bottom:2px solid transparent;
+  transition:all 0.2s;
+  text-transform:uppercase;
+}
+.tab:hover{color:var(--white);}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue);}
+
+/* ── MAIN LAYOUT ── */
+.main-wrap{
+  position:relative;z-index:5;
+  flex:1;overflow:hidden;
+  display:flex;
+}
+.page{
+  display:none;
+  width:100%;height:100%;
+  overflow-y:auto;
+  padding:16px 20px;
+}
+.page.active{display:flex;flex-direction:column;gap:12px;}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--bg2);}
+::-webkit-scrollbar-thumb{background:var(--blue2);border-radius:2px;}
+
+/* ── PANEL BASE ── */
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:3px;
+  padding:14px 18px;
+  position:relative;overflow:hidden;
+}
+.panel::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--blue2),transparent);
+}
+.pt{
+  font-family:var(--font-d);font-size:11px;letter-spacing:3px;
+  color:var(--dim);text-transform:uppercase;
+  margin-bottom:12px;display:flex;align-items:center;gap:8px;
+}
+.pt-badge{
+  padding:1px 7px;border-radius:1px;font-size:9px;letter-spacing:1px;
+  background:var(--blue3);border:1px solid var(--blue2);color:var(--blue);
+}
+.pt-badge.green{background:rgba(0,255,157,0.08);border-color:rgba(0,255,157,0.3);color:var(--green);}
+.pt-badge.red{background:rgba(255,58,58,0.1);border-color:var(--red);color:var(--red);animation:blink 1s infinite;}
+
+/* ── MONITORING GRID ── */
+.mon-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.mon-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.mon-wide{display:grid;grid-template-columns:2fr 1fr;gap:12px;}
+
+/* ── SENSOR TILE ── */
+.stile{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:3px;padding:12px 14px;
+  position:relative;overflow:hidden;
+}
+.stile::before{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  transition:background 0.5s;
+}
+.stile.ok::before{background:var(--green);}
+.stile.warn::before{background:var(--yellow);}
+.stile.alert::before{background:var(--red);}
+
+.st-label{font-size:9px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;}
+.st-val{
+  font-family:var(--font-d);font-size:32px;font-weight:700;
+  line-height:1;transition:color 0.5s;
+}
+.st-unit{font-family:var(--font-d);font-size:13px;color:var(--dim);margin-left:3px;}
+.st-bar{margin-top:8px;height:2px;background:var(--border);border-radius:1px;overflow:hidden;}
+.st-fill{height:100%;border-radius:1px;transition:width 1s ease,background 0.5s;}
+.stile.ok .st-val{color:var(--white);}
+.stile.warn .st-val{color:var(--yellow);}
+.stile.alert .st-val{color:var(--red);}
+.stile.ok .st-fill{background:var(--green);}
+.stile.warn .st-fill{background:var(--yellow);}
+.stile.alert .st-fill{background:var(--red);}
+
+/* ── CHART ── */
+.chart-box{height:160px;position:relative;}
+
+/* ── ANOMALY PANEL ── */
+.anom-ring{
+  width:72px;height:72px;border-radius:50%;
+  border:2px solid var(--border);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;
+  font-family:var(--font-d);font-size:9px;letter-spacing:1px;
+  transition:all 0.5s;margin:0 auto 12px;
+}
+.anom-ring .ar-val{font-size:18px;font-weight:700;}
+.anom-ring.ok{border-color:var(--green);color:var(--green);}
+.anom-ring.warn{border-color:var(--yellow);color:var(--yellow);}
+.anom-ring.alert{border-color:var(--red);color:var(--red);box-shadow:0 0 16px rgba(255,58,58,0.4);animation:ring-pulse 1s infinite;}
+@keyframes ring-pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+
+.anom-list .ai-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:5px 0;border-bottom:1px solid var(--border);
+  font-size:11px;color:var(--dim);
+}
+.badge{padding:1px 7px;border-radius:1px;font-family:var(--font-d);font-size:9px;letter-spacing:1px;}
+.b-ok{background:rgba(0,255,157,0.08);border:1px solid rgba(0,255,157,0.2);color:var(--green);}
+.b-warn{background:rgba(255,214,0,0.08);border:1px solid rgba(255,214,0,0.3);color:var(--yellow);}
+.b-alert{background:rgba(255,58,58,0.1);border:1px solid var(--red);color:var(--red);animation:blink 0.8s infinite;}
+
+/* ══════════════════════════════════════════
+   CONTROL PAGE
+══════════════════════════════════════════ */
+.ctrl-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.ctrl-full{grid-column:span 2;}
+
+/* ── MODE SELECTOR ── */
+.mode-bar{
+  display:flex;gap:8px;margin-bottom:14px;
+}
+.mode-btn{
+  flex:1;padding:8px 0;
+  font-family:var(--font-d);font-size:12px;letter-spacing:2px;
+  border:1px solid var(--border);border-radius:2px;
+  background:var(--bg2);color:var(--dim);
+  cursor:pointer;transition:all 0.2s;text-transform:uppercase;
+}
+.mode-btn:hover{border-color:var(--blue2);color:var(--white);}
+.mode-btn.active{background:var(--blue3);border-color:var(--blue);color:var(--blue);box-shadow:0 0 8px rgba(0,200,255,0.2);}
+
+/* ── CONTROL ITEMS ── */
+.ctrl-item{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:3px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:10px;
+}
+.ci-head{display:flex;justify-content:space-between;align-items:center;}
+.ci-name{font-family:var(--font-d);font-size:13px;letter-spacing:2px;color:var(--white);text-transform:uppercase;}
+.ci-val{font-family:var(--font-d);font-size:20px;font-weight:700;color:var(--blue);}
+
+/* ── TOGGLE SWITCH ── */
+.toggle{
+  position:relative;width:44px;height:22px;cursor:pointer;
+}
+.toggle input{opacity:0;width:0;height:0;position:absolute;}
+.toggle-track{
+  position:absolute;inset:0;
+  background:var(--border);border-radius:11px;
+  transition:background 0.3s;
+}
+.toggle input:checked ~ .toggle-track{background:var(--blue2);}
+.toggle-thumb{
+  position:absolute;top:3px;left:3px;
+  width:16px;height:16px;border-radius:50%;
+  background:var(--dim);transition:all 0.3s;
+}
+.toggle input:checked ~ .toggle-thumb{left:25px;background:var(--blue);}
+
+/* ── SLIDER ── */
+.ctrl-slider{
+  -webkit-appearance:none;appearance:none;
+  width:100%;height:4px;
+  background:var(--border);border-radius:2px;outline:none;cursor:pointer;
+}
+.ctrl-slider::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:16px;height:16px;border-radius:50%;
+  background:var(--blue);border:2px solid var(--bg);
+  box-shadow:0 0 8px rgba(0,200,255,0.5);cursor:pointer;
+}
+.ctrl-slider.green::-webkit-slider-thumb{background:var(--green);box-shadow:0 0 8px rgba(0,255,157,0.5);}
+.ctrl-slider.yellow::-webkit-slider-thumb{background:var(--yellow);box-shadow:0 0 8px rgba(255,214,0,0.5);}
+
+/* ── FLOW VISUAL ── */
+.flow-vis{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;
+  margin-top:4px;
+}
+.flow-bar{
+  flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;
+}
+.flow-fill{
+  height:100%;border-radius:3px;
+  background:linear-gradient(90deg,var(--blue2),var(--blue));
+  transition:width 0.5s ease;
+  position:relative;
+}
+.flow-fill::after{
+  content:'';position:absolute;top:0;right:0;bottom:0;width:20%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.4));
+  animation:flow-shimmer 1s linear infinite;
+}
+@keyframes flow-shimmer{0%{transform:translateX(-100%);}100%{transform:translateX(200%);}}
+
+/* ── VENT GRID ── */
+.vent-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.vent-card{
+  background:var(--bg);border:1px solid var(--border);
+  border-radius:2px;padding:10px 12px;
+  display:flex;flex-direction:column;gap:8px;
+  transition:border-color 0.3s;
+}
+.vent-card.on{border-color:var(--blue2);}
+.vc-name{font-family:var(--font-d);font-size:10px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;}
+.vc-icon{
+  font-size:22px;text-align:center;
+  transition:filter 0.3s;
+}
+.vent-card.on .vc-icon{filter:drop-shadow(0 0 6px var(--blue));}
+.vc-status{
+  font-family:var(--font-d);font-size:10px;letter-spacing:1px;text-align:center;
+  padding:2px 0;border-radius:1px;
+}
+.vc-status.on-s{background:var(--blue3);color:var(--blue);border:1px solid var(--blue2);}
+.vc-status.off-s{background:var(--bg2);color:var(--dim);border:1px solid var(--border);}
+
+/* ── IT COOLING ── */
+.it-cool-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.itc-card{
+  background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:12px;
+}
+.itc-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.itc-name{font-family:var(--font-d);font-size:11px;letter-spacing:2px;color:var(--white);}
+.itc-temp{font-family:var(--font-d);font-size:22px;font-weight:700;color:var(--orange);}
+
+/* ── SETPOINT DISPLAY ── */
+.setpoint-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 10px;
+  background:var(--bg);border:1px solid var(--border);border-radius:2px;
+}
+.sp-label{font-size:10px;color:var(--dim);letter-spacing:1px;}
+.sp-val{font-family:var(--font-d);font-size:16px;font-weight:700;color:var(--blue);}
+.sp-btns{display:flex;gap:4px;}
+.sp-btn{
+  width:22px;height:22px;
+  background:var(--blue3);border:1px solid var(--blue2);border-radius:1px;
+  color:var(--blue);font-size:14px;font-family:var(--font-d);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all 0.15s;
+}
+.sp-btn:hover{background:var(--blue2);color:var(--white);}
+
+/* ── MGMT PAGE ── */
+.mgmt-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;}
+.mgmt-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:3px;padding:14px;
+}
+.mc-label{font-size:9px;color:var(--dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;}
+.mc-val{font-family:var(--font-d);font-size:28px;font-weight:700;color:var(--yellow);}
+.mc-sub{font-size:10px;color:var(--dim);margin-top:4px;}
+.pwr-bars{margin-top:10px;display:flex;flex-direction:column;gap:6px;}
+.pwr-row{display:flex;align-items:center;gap:8px;font-size:10px;}
+.pwr-lbl{color:var(--dim);width:28px;font-family:var(--font-d);}
+.pwr-track{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+.pwr-fill{height:100%;border-radius:3px;transition:width 1s ease;}
+.pwr-fill.it{background:linear-gradient(90deg,var(--blue2),var(--blue));}
+.pwr-fill.env{background:linear-gradient(90deg,#1a5a2e,var(--green));}
+.pwr-num{font-family:var(--font-d);font-size:10px;color:var(--white);width:52px;text-align:right;}
+.visitor-log{max-height:100px;overflow-y:auto;margin-top:10px;}
+.vl-row{
+  display:flex;justify-content:space-between;
+  padding:4px 0;border-bottom:1px solid var(--border);
+  font-size:10px;color:var(--dim);font-family:var(--font-d);
+}
+.vl-time{color:var(--blue);}
+
+/* ── ALERT FOOTER ── */
+.alert-bar{
+  position:relative;z-index:10;
+  display:flex;align-items:center;gap:16px;
+  padding:5px 20px;
+  background:var(--bg2);border-top:1px solid var(--border);
+  font-family:var(--font-d);font-size:10px;letter-spacing:1px;
+  flex-shrink:0;overflow:hidden;
+}
+.alert-tag{color:var(--dim);}
+.alert-scroll{
+  flex:1;white-space:nowrap;overflow:hidden;
+  color:var(--dim);
+}
+.alert-scroll span{
+  display:inline-block;
+  animation:scroll-left 20s linear infinite;
+}
+@keyframes scroll-left{0%{transform:translateX(100%);}100%{transform:translateX(-100%);}}</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-hex"><span>WC</span></div>
+    <div>
+      <div class="logo-name">SERA WALL CORE</div>
+      <div class="logo-sub">AI THERMAL CONTROL SYSTEM · PCT/KR2024/017246</div>
+    </div>
+  </div>
+
+  <div class="header-center">
+    <div class="hc-stat">
+      <div class="hc-label">PUE</div>
+      <div class="hc-val good" id="h-pue">—</div>
+    </div>
+    <div class="hc-sep"></div>
+    <div class="hc-stat">
+      <div class="hc-label">서버 온도</div>
+      <div class="hc-val" id="h-ittemp">—°C</div>
+    </div>
+    <div class="hc-sep"></div>
+    <div class="hc-stat">
+      <div class="hc-label">냉각 유량</div>
+      <div class="hc-val good" id="h-flow">—%</div>
+    </div>
+    <div class="hc-sep"></div>
+    <div class="hc-stat">
+      <div class="hc-label">AI 모드</div>
+      <div class="hc-val good" id="h-mode">AUTO</div>
+    </div>
+  </div>
+
+  <div class="header-right">
+    <div class="sys-status">
+      <div class="sys-dot"></div>
+      <span>SYSTEM ONLINE</span>
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('monitor')">📊 모니터링</div>
+  <div class="tab" onclick="switchTab('control')">⚙️ 제어</div>
+  <div class="tab" onclick="switchTab('mgmt')">📋 관리</div>
+</div>
+
+<!-- MAIN -->
+<div class="main-wrap">
+
+<!-- ══ PAGE 1: 모니터링 ══ -->
+<div class="page active" id="page-monitor">
+
+  <!-- 환경 + IT 센서 -->
+  <div class="mon-wide">
+    <!-- 환경 센서 -->
+    <div class="panel">
+      <div class="pt">🌡 환경 정보 <span class="pt-badge green">ENV</span></div>
+      <div class="mon-row">
+        <div class="stile ok" id="c-env-temp">
+          <div class="st-label">온도</div>
+          <div><span class="st-val" id="v-env-temp">--</span><span class="st-unit">°C</span></div>
+          <div class="st-bar"><div class="st-fill" id="b-env-temp" style="width:0%"></div></div>
+        </div>
+        <div class="stile ok" id="c-env-hum">
+          <div class="st-label">습도</div>
+          <div><span class="st-val" id="v-env-hum">--</span><span class="st-unit">%</span></div>
+          <div class="st-bar"><div class="st-fill" id="b-env-hum" style="width:0%"></div></div>
+        </div>
+        <div class="stile ok" id="c-env-dust">
+          <div class="st-label">먼지농도</div>
+          <div><span class="st-val" id="v-env-dust">--</span><span class="st-unit">μg</span></div>
+          <div class="st-bar"><div class="st-fill" id="b-env-dust" style="width:0%;background:var(--dim)"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 이상 감지 -->
+    <div class="panel">
+      <div class="pt">⚡ 이상 감지 <span class="pt-badge" id="anom-badge">NORMAL</span></div>
+      <div class="anom-ring ok" id="anom-ring">
+        <div class="ar-val" id="anom-val">OK</div>
+        <div style="font-size:8px;letter-spacing:1px">STATUS</div>
+      </div>
+      <div class="anom-list">
+        <div class="ai-row"><span>서버 온도</span><span class="badge b-ok" id="bd-temp">OK</span></div>
+        <div class="ai-row"><span>서버 습도</span><span class="badge b-ok" id="bd-hum">OK</span></div>
+        <div class="ai-row"><span>먼지</span>    <span class="badge b-ok" id="bd-dust">OK</span></div>
+        <div class="ai-row"><span>냉각 유량</span><span class="badge b-ok" id="bd-flow">OK</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IT 로드 -->
+  <div class="panel">
+    <div class="pt">🖥 IT 로드 정보 <span class="pt-badge">IT ZONE</span></div>
+    <div class="mon-row">
+      <div class="stile ok" id="c-it-temp">
+        <div class="st-label">서버 온도</div>
+        <div><span class="st-val" id="v-it-temp">--</span><span class="st-unit">°C</span></div>
+        <div class="st-bar"><div class="st-fill" id="b-it-temp" style="width:0%;background:var(--orange)"></div></div>
+      </div>
+      <div class="stile ok" id="c-it-hum">
+        <div class="st-label">서버 습도</div>
+        <div><span class="st-val" id="v-it-hum">--</span><span class="st-unit">%</span></div>
+        <div class="st-bar"><div class="st-fill" id="b-it-hum" style="width:0%"></div></div>
+      </div>
+      <div class="stile ok" id="c-it-dust">
+        <div class="st-label">서버 먼지</div>
+        <div><span class="st-val" id="v-it-dust">--</span><span class="st-unit">μg</span></div>
+        <div class="st-bar"><div class="st-fill" id="b-it-dust" style="width:0%;background:var(--dim)"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 차트 -->
+  <div class="panel">
+    <div class="pt">📈 실시간 온도 트렌드 <span class="pt-badge green">LIVE</span></div>
+    <div class="chart-box"><canvas id="tempChart"></canvas></div>
+  </div>
+
+</div><!-- /page-monitor -->
+
+<!-- ══ PAGE 2: 제어 ══ -->
+<div class="page" id="page-control">
+
+  <!-- 모드 선택 -->
+  <div class="panel ctrl-full">
+    <div class="pt">🤖 제어 모드 <span class="pt-badge green" id="mode-badge">AUTO · AI ACTIVE</span></div>
+    <div class="mode-bar">
+      <button class="mode-btn active" onclick="setMode('auto')"  id="btn-auto">AUTO (AI)</button>
+      <button class="mode-btn"        onclick="setMode('semi')"  id="btn-semi">SEMI-AUTO</button>
+      <button class="mode-btn"        onclick="setMode('manual')" id="btn-manual">MANUAL</button>
+    </div>
+    <div style="font-size:11px;color:var(--dim);letter-spacing:1px;" id="mode-desc">
+      AI가 모든 냉각·환기·온도 제어를 자동으로 최적화합니다. PUE ≤ 1.30 목표.
+    </div>
+  </div>
+
+  <div class="ctrl-grid">
+
+    <!-- 벽체 냉각 유량 -->
+    <div class="panel">
+      <div class="pt">🔵 벽체 냉각 유량 <span class="pt-badge">WALL COOLING</span></div>
+      <div class="ctrl-item">
+        <div class="ci-head">
+          <span class="ci-name">냉각수 유량</span>
+          <span class="ci-val" id="cv-flow">65%</span>
+        </div>
+        <div class="flow-vis">
+          <span style="font-size:9px;color:var(--dim)">0%</span>
+          <div class="flow-bar"><div class="flow-fill" id="ff-flow" style="width:65%"></div></div>
+          <span style="font-size:9px;color:var(--dim)">100%</span>
+        </div>
+        <input type="range" class="ctrl-slider" id="sl-flow" min="0" max="100" value="65"
+          oninput="updateFlow(this.value)">
+        <div class="setpoint-row">
+          <span class="sp-label">설정값</span>
+          <span class="sp-val" id="sp-flow">65 %</span>
+          <div class="sp-btns">
+            <button class="sp-btn" onclick="stepVal('sl-flow','cv-flow','sp-flow',1,'%',updateFlow)">＋</button>
+            <button class="sp-btn" onclick="stepVal('sl-flow','cv-flow','sp-flow',-1,'%',updateFlow)">－</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 온도 설정 -->
+    <div class="panel">
+      <div class="pt">🌡 온도 설정 <span class="pt-badge">SETPOINT</span></div>
+      <div class="ctrl-item">
+        <div class="ci-head">
+          <span class="ci-name">목표 온도</span>
+          <span class="ci-val" id="cv-temp">22.0°C</span>
+        </div>
+        <input type="range" class="ctrl-slider green" id="sl-temp" min="15" max="35" value="22" step="0.5"
+          oninput="updateTemp(this.value)">
+        <div class="setpoint-row">
+          <span class="sp-label">설정값</span>
+          <span class="sp-val" id="sp-temp">22.0 °C</span>
+          <div class="sp-btns">
+            <button class="sp-btn" onclick="stepValF('sl-temp','cv-temp','sp-temp',0.5,'°C',updateTemp)">＋</button>
+            <button class="sp-btn" onclick="stepValF('sl-temp','cv-temp','sp-temp',-0.5,'°C',updateTemp)">－</button>
+          </div>
+        </div>
+        <div class="setpoint-row" style="margin-top:6px;">
+          <span class="sp-label">수동 히터</span>
+          <label class="toggle">
+            <input type="checkbox" id="tog-heater">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 자연환기 -->
+    <div class="panel">
+      <div class="pt">🍃 자연환기 <span class="pt-badge green">NATURAL VENT</span></div>
+      <div class="vent-grid">
+        <div class="vent-card" id="vc-nv1" onclick="toggleVent('nv1')">
+          <div class="vc-name">북측 환기</div>
+          <div class="vc-icon">🔲</div>
+          <div class="vc-status off-s" id="vs-nv1">OFF</div>
+        </div>
+        <div class="vent-card on" id="vc-nv2" onclick="toggleVent('nv2')">
+          <div class="vc-name">남측 환기</div>
+          <div class="vc-icon">🔳</div>
+          <div class="vc-status on-s" id="vs-nv2">ON</div>
+        </div>
+        <div class="vent-card" id="vc-nv3" onclick="toggleVent('nv3')">
+          <div class="vc-name">상부 환기</div>
+          <div class="vc-icon">🔲</div>
+          <div class="vc-status off-s" id="vs-nv3">OFF</div>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <div class="ci-head" style="margin-bottom:6px;">
+          <span class="ci-name" style="font-size:11px;">환기량</span>
+          <span class="ci-val" id="cv-vent">40%</span>
+        </div>
+        <input type="range" class="ctrl-slider green" id="sl-vent" min="0" max="100" value="40"
+          oninput="updateVent(this.value)">
+      </div>
+    </div>
+
+    <!-- 흡기/배기 팬 -->
+    <div class="panel">
+      <div class="pt">💨 흡기 / 배기 <span class="pt-badge">FAN CONTROL</span></div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+
+        <div class="ctrl-item">
+          <div class="ci-head">
+            <span class="ci-name" style="font-size:11px;">흡기 팬 (INTAKE)</span>
+            <label class="toggle">
+              <input type="checkbox" id="tog-intake" checked onchange="updateFanState('intake')">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="ci-head">
+            <span style="font-size:10px;color:var(--dim)">속도</span>
+            <span class="ci-val" id="cv-intake">70%</span>
+          </div>
+          <input type="range" class="ctrl-slider" id="sl-intake" min="0" max="100" value="70"
+            oninput="updateFan('intake',this.value)">
+        </div>
+
+        <div class="ctrl-item">
+          <div class="ci-head">
+            <span class="ci-name" style="font-size:11px;">배기 팬 (EXHAUST)</span>
+            <label class="toggle">
+              <input type="checkbox" id="tog-exhaust" checked onchange="updateFanState('exhaust')">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="ci-head">
+            <span style="font-size:10px;color:var(--dim)">속도</span>
+            <span class="ci-val" id="cv-exhaust">65%</span>
+          </div>
+          <input type="range" class="ctrl-slider" id="sl-exhaust" min="0" max="100" value="65"
+            oninput="updateFan('exhaust',this.value)">
+        </div>
+
+      </div>
+    </div>
+
+    <!-- IT 쿨링 제어 -->
+    <div class="panel ctrl-full">
+      <div class="pt">🖥 IT 쿨링 제어 <span class="pt-badge">SERVER COOLING</span></div>
+      <div class="it-cool-grid">
+
+        <div class="itc-card">
+          <div class="itc-head">
+            <span class="ci-name" style="font-size:11px;">냉각 목표 온도</span>
+            <span class="itc-temp" id="cv-itcool">24.0°C</span>
+          </div>
+          <input type="range" class="ctrl-slider yellow" id="sl-itcool" min="18" max="35" value="24" step="0.5"
+            oninput="updateITCool(this.value)">
+          <div class="setpoint-row" style="margin-top:8px;">
+            <span class="sp-label">설정값</span>
+            <span class="sp-val" id="sp-itcool" style="color:var(--orange)">24.0 °C</span>
+            <div class="sp-btns">
+              <button class="sp-btn" onclick="stepValF('sl-itcool','cv-itcool','sp-itcool',0.5,'°C',updateITCool)" style="border-color:var(--orange);color:var(--orange);">＋</button>
+              <button class="sp-btn" onclick="stepValF('sl-itcool','cv-itcool','sp-itcool',-0.5,'°C',updateITCool)" style="border-color:var(--orange);color:var(--orange);">－</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="itc-card">
+          <div class="itc-head">
+            <span class="ci-name" style="font-size:11px;">IT 쿨링 팬</span>
+            <label class="toggle">
+              <input type="checkbox" id="tog-itfan" checked>
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="ci-head" style="margin-top:4px;">
+            <span style="font-size:10px;color:var(--dim)">팬 속도</span>
+            <span class="ci-val" id="cv-itfan" style="color:var(--orange)">80%</span>
+          </div>
+          <input type="range" class="ctrl-slider yellow" id="sl-itfan" min="0" max="100" value="80"
+            oninput="updateITFan(this.value)">
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+            <div class="setpoint-row">
+              <span class="sp-label">과열 알람 임계값</span>
+              <span class="sp-val" id="sp-ithigh" style="color:var(--red)">45 °C</span>
+              <div class="sp-btns">
+                <button class="sp-btn" style="border-color:var(--red);color:var(--red);"
+                  onclick="stepVal('_','_','sp-ithigh',1,'°C',null)">＋</button>
+                <button class="sp-btn" style="border-color:var(--red);color:var(--red);"
+                  onclick="stepVal('_','_','sp-ithigh',-1,'°C',null)">－</button>
+              </div>
+            </div>
+            <div class="setpoint-row">
+              <span class="sp-label">비상 정지 임계값</span>
+              <span class="sp-val" id="sp-itstop" style="color:var(--red)">55 °C</span>
+              <div class="sp-btns">
+                <button class="sp-btn" style="border-color:var(--red);color:var(--red);"
+                  onclick="stepVal('_','_','sp-itstop',1,'°C',null)">＋</button>
+                <button class="sp-btn" style="border-color:var(--red);color:var(--red);"
+                  onclick="stepVal('_','_','sp-itstop',-1,'°C',null)">－</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div><!-- /page-control -->
+
+<!-- ══ PAGE 3: 관리 ══ -->
+<div class="page" id="page-mgmt">
+  <div class="mgmt-grid">
+
+    <div class="mgmt-card">
+      <div class="mc-label">오늘 방문자</div>
+      <div class="mc-val" id="m-visitors">0</div>
+      <div class="mc-sub">명 / TODAY</div>
+    </div>
+
+    <div class="mgmt-card">
+      <div class="mc-label">방문 기록</div>
+      <div class="visitor-log" id="m-vlog">
+        <div class="vl-row"><span style="color:var(--dim)">수집 중...</span></div>
+      </div>
+    </div>
+
+    <div class="mgmt-card">
+      <div class="mc-label">누적 전력 사용량</div>
+      <div class="mc-val" id="m-kwh">0.000</div>
+      <div class="mc-sub">kWh 총합</div>
+      <div class="pwr-bars">
+        <div class="pwr-row">
+          <div class="pwr-lbl">IT</div>
+          <div class="pwr-track"><div class="pwr-fill it" id="m-bar-it" style="width:0%"></div></div>
+          <div class="pwr-num" id="m-it-val">0.000</div>
+        </div>
+        <div class="pwr-row">
+          <div class="pwr-lbl">비IT</div>
+          <div class="pwr-track"><div class="pwr-fill env" id="m-bar-env" style="width:0%"></div></div>
+          <div class="pwr-num" id="m-env-val">0.000</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mgmt-card">
+      <div class="mc-label">PUE 현황</div>
+      <div class="mc-val good" id="m-pue" style="color:var(--green)">—</div>
+      <div class="mc-sub">목표 ≤ 1.30</div>
+      <div style="margin-top:12px;">
+        <canvas id="pueChart" height="80"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 운영 로그 -->
+  <div class="panel">
+    <div class="pt">📝 운영 로그 <span class="pt-badge">OPERATION LOG</span></div>
+    <div id="op-log" style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+  </div>
+</div><!-- /page-mgmt -->
+
+</div><!-- /main-wrap -->
+
+<!-- ALERT FOOTER -->
+<div class="alert-bar">
+  <span class="alert-tag">SYSTEM ▶</span>
+  <div class="alert-scroll"><span id="alert-scroll-text">모든 시스템 정상 운영 중 · Wall Core AI 제어 활성 · PUE 최적화 진행 중</span></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  SERA Wall Core Dashboard — JS
+// ═══════════════════════════════════════════
+
+// ── 탭 전환 ──
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('page-'+name).classList.add('active');
+}
+
+// ── 시계 ──
+setInterval(()=>{
+  document.getElementById('clock').textContent=
+    new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+},1000);
+
+// ── 제어 모드 ──
+const modeDesc={
+  auto:'AI가 모든 냉각·환기·온도 제어를 자동으로 최적화합니다. PUE ≤ 1.30 목표.',
+  semi:'AI 권고값을 참고하되, 수동으로 개별 파라미터를 조정할 수 있습니다.',
+  manual:'모든 제어를 수동으로 설정합니다. 전문가 모드.'
+};
+function setMode(m){
+  ['auto','semi','manual'].forEach(x=>{
+    document.getElementById('btn-'+x).classList.toggle('active',x===m);
+  });
+  document.getElementById('mode-desc').textContent=modeDesc[m];
+  document.getElementById('mode-badge').textContent=
+    m==='auto'?'AUTO · AI ACTIVE':m==='semi'?'SEMI-AUTO':'MANUAL';
+  document.getElementById('h-mode').textContent=
+    m==='auto'?'AUTO':m==='semi'?'SEMI':'MANUAL';
+  addLog(`제어 모드 변경 → ${m.toUpperCase()}`);
+}
+
+// ── 제어 값 업데이트 ──
+function updateFlow(v){
+  document.getElementById('cv-flow').textContent=v+'%';
+  document.getElementById('ff-flow').style.width=v+'%';
+  document.getElementById('sp-flow').textContent=v+' %';
+  document.getElementById('h-flow').textContent=v+'%';
+  addLog(`냉각 유량 설정 → ${v}%`);
+}
+function updateTemp(v){
+  const vf=parseFloat(v).toFixed(1);
+  document.getElementById('cv-temp').textContent=vf+'°C';
+  document.getElementById('sp-temp').textContent=vf+' °C';
+}
+function updateVent(v){
+  document.getElementById('cv-vent').textContent=v+'%';
+}
+function updateFan(type,v){
+  document.getElementById('cv-'+type).textContent=v+'%';
+}
+function updateFanState(type){
+  const on=document.getElementById('tog-'+type).checked;
+  document.getElementById('sl-'+type).disabled=!on;
+  addLog(`${type==='intake'?'흡기':'배기'} 팬 ${on?'ON':'OFF'}`);
+}
+function updateITCool(v){
+  const vf=parseFloat(v).toFixed(1);
+  document.getElementById('cv-itcool').textContent=vf+'°C';
+  document.getElementById('sp-itcool').textContent=vf+' °C';
+  addLog(`IT 냉각 목표온도 → ${vf}°C`);
+}
+function updateITFan(v){
+  document.getElementById('cv-itfan').textContent=v+'%';
+}
+
+// ── 스텝 버튼 헬퍼 ──
+function stepVal(slId,cvId,spId,delta,unit,cb){
+  const el=document.getElementById(spId);
+  const cur=parseInt(el.textContent)||0;
+  const nv=Math.max(0,Math.min(100,cur+delta));
+  el.textContent=nv+' '+unit;
+  if(slId!=='_'){document.getElementById(slId).value=nv;}
+  if(cvId!=='_'){document.getElementById(cvId).textContent=nv+unit;}
+  if(cb) cb(nv);
+}
+function stepValF(slId,cvId,spId,delta,unit,cb){
+  const el=document.getElementById(spId);
+  const cur=parseFloat(el.textContent)||0;
+  const nv=parseFloat((cur+delta).toFixed(1));
+  el.textContent=nv+' '+unit;
+  document.getElementById(slId).value=nv;
+  document.getElementById(cvId).textContent=nv+unit;
+  if(cb) cb(nv);
+}
+
+// ── 자연환기 토글 ──
+const ventState={nv1:false,nv2:true,nv3:false};
+function toggleVent(id){
+  ventState[id]=!ventState[id];
+  const card=document.getElementById('vc-'+id);
+  const stat=document.getElementById('vs-'+id);
+  const on=ventState[id];
+  card.classList.toggle('on',on);
+  stat.textContent=on?'ON':'OFF';
+  stat.className='vc-status '+(on?'on-s':'off-s');
+  addLog(`자연환기 ${id.toUpperCase()} → ${on?'ON':'OFF'}`);
+}
+
+// ═══════════════════════════════════════════
+//  센서 틱
+// ═══════════════════════════════════════════
+function setTile(cardId,valId,barId,val,min,max,warnAt,alertAt,barBg){
+  const card=document.getElementById(cardId);
+  const vel=document.getElementById(valId);
+  const bar=document.getElementById(barId);
+  vel.textContent=val.toFixed(1);
+  const pct=Math.min(100,Math.max(0,(val-min)/(max-min)*100));
+  bar.style.width=pct+'%';
+  if(barBg) bar.style.background=barBg;
+  card.className='stile '+(val>=alertAt?'alert':val>=warnAt?'warn':'ok');
+}
+
+function updateAnomalyUI(iT,iH,iD,flow){
+  const tA=iT>45,tW=iT>38;
+  const hA=iH>80||iH<20,hW=iH>70;
+  const dA=iD>150,dW=iD>100;
+  const fA=flow<10,fW=flow<20;
+
+  const anyA=tA||hA||dA||fA, anyW=tW||hW||dW||fW;
+  const ring=document.getElementById('anom-ring');
+  const val=document.getElementById('anom-val');
+  const badge=document.getElementById('anom-badge');
+
+  ring.className='anom-ring '+(anyA?'alert':anyW?'warn':'ok');
+  val.textContent=anyA?'ALERT':anyW?'WARN':'OK';
+  badge.textContent=anyA?'ALERT':anyW?'WARNING':'NORMAL';
+  badge.className='pt-badge'+(anyA?' red':'');
+
+  const setBadge=(id,a,w)=>{
+    const el=document.getElementById(id);
+    el.className='badge '+(a?'b-alert':w?'b-warn':'b-ok');
+    el.textContent=a?'ALERT':w?'WARN':'OK';
+  };
+  setBadge('bd-temp',tA,tW);
+  setBadge('bd-hum',hA,hW);
+  setBadge('bd-dust',dA,dW);
+  setBadge('bd-flow',fA,fW);
+}
+
+// ── Chart ──
+const MAX=40;
+const labels=Array(MAX).fill('');
+const envTD=Array(MAX).fill(null);
+const itTD=Array(MAX).fill(null);
+
+Chart.defaults.color='#3A6080';
+Chart.defaults.borderColor='#0D2235';
+Chart.defaults.font.family="'Rajdhani', sans-serif";
+
+const tempChart=new Chart(document.getElementById('tempChart'),{
+  type:'line',
+  data:{
+    labels,
+    datasets:[
+      {label:'환경 온도 (°C)',data:envTD,borderColor:'#00FF9D',backgroundColor:'rgba(0,255,157,0.07)',borderWidth:2,pointRadius:0,tension:0.4,fill:true},
+      {label:'IT 온도 (°C)',  data:itTD, borderColor:'#FF7A00',backgroundColor:'rgba(255,122,0,0.07)',borderWidth:2,pointRadius:0,tension:0.4,fill:true},
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,animation:{duration:200},
+    plugins:{legend:{labels:{boxWidth:10,font:{size:11}}}},
+    scales:{
+      x:{grid:{color:'#0D2235'},ticks:{display:false}},
+      y:{grid:{color:'#0D2235'},ticks:{font:{size:10}}}
+    }
+  }
+});
+
+// PUE 도넛
+const pueChart=new Chart(document.getElementById('pueChart'),{
+  type:'doughnut',
+  data:{datasets:[{data:[0,100],backgroundColor:['#00FF9D','#0D2235'],borderWidth:0,circumference:180,rotation:270}]},
+  options:{responsive:true,maintainAspectRatio:false,cutout:'70%',
+    plugins:{legend:{display:false},tooltip:{enabled:false}},animation:{duration:500}}
+});
+
+// ── 시뮬 상태 ──
+let tick=0,pIt=0,pEnv=0,visitors=0;
+const vLog=[];
+const opLog=[];
+
+function addLog(msg){
+  const t=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  opLog.unshift({t,msg});
+  if(opLog.length>50) opLog.pop();
+  const c=document.getElementById('op-log');
+  c.innerHTML=opLog.slice(0,20).map(l=>
+    `<div style="display:flex;gap:12px;padding:4px 8px;background:var(--bg2);border-radius:2px;font-size:10px;">
+      <span style="color:var(--blue);font-family:var(--font-d);letter-spacing:1px;">${l.t}</span>
+      <span style="color:var(--dim);">${l.msg}</span>
+    </div>`
+  ).join('');
+}
+
+setInterval(()=>{
+  tick++;
+  const eT=+(22+5*Math.sin(tick/20)+(Math.random()-.5)).toFixed(1);
+  const eH=+(55+7*Math.sin(tick/25)+(Math.random()-.5)*2).toFixed(1);
+  const eD=+(28+Math.random()*15).toFixed(1);
+  const iT=+(eT+6+Math.random()*2).toFixed(1);
+  const iH=+(eH-3-Math.random()*2).toFixed(1);
+  const iD=+(eD+15+Math.random()*8).toFixed(1);
+  const flow=parseInt(document.getElementById('sl-flow').value);
+
+  // 모니터링 업데이트
+  setTile('c-env-temp','v-env-temp','b-env-temp',eT,10,45,30,38,null);
+  setTile('c-env-hum', 'v-env-hum', 'b-env-hum', eH,0,100,70,85,null);
+  setTile('c-env-dust','v-env-dust','b-env-dust',eD,0,200,80,150,'var(--dim)');
+  setTile('c-it-temp', 'v-it-temp', 'b-it-temp', iT,10,60,38,45,'var(--orange)');
+  setTile('c-it-hum',  'v-it-hum',  'b-it-hum',  iH,0,100,70,80,null);
+  setTile('c-it-dust', 'v-it-dust', 'b-it-dust', iD,0,300,100,200,'var(--dim)');
+  updateAnomalyUI(iT,iH,iD,flow);
+
+  // 헤더 업데이트
+  document.getElementById('h-ittemp').textContent=iT+'°C';
+  document.getElementById('h-ittemp').className='hc-val '+(iT>45?'bad':iT>38?'warn':'good');
+
+  // 차트 push
+  envTD.shift(); envTD.push(eT);
+  itTD.shift();  itTD.push(iT);
+  labels.shift(); labels.push('');
+  tempChart.data.datasets[0].data=[...envTD];
+  tempChart.data.datasets[1].data=[...itTD];
+  tempChart.update('none');
+
+  // 전력
+  pIt  +=0.85*(2/3600);
+  pEnv +=0.22*(2/3600);
+  const tot=pIt+pEnv;
+  const pue=tot/pIt;
+  document.getElementById('h-pue').textContent=pue.toFixed(3);
+  document.getElementById('h-pue').className='hc-val '+(pue<=1.3?'good':pue<=1.5?'warn':'bad');
+  document.getElementById('m-pue').textContent=pue.toFixed(3);
+  document.getElementById('m-kwh').textContent=tot.toFixed(3);
+  document.getElementById('m-it-val').textContent=pIt.toFixed(3);
+  document.getElementById('m-env-val').textContent=pEnv.toFixed(3);
+  const mp=Math.max(tot,0.001);
+  document.getElementById('m-bar-it').style.width=(pIt/mp*100)+'%';
+  document.getElementById('m-bar-env').style.width=(pEnv/mp*100)+'%';
+  const achieve=Math.max(0,Math.min(100,(2.0-pue)/1.0*100));
+  pueChart.data.datasets[0].data=[achieve,100-achieve];
+  pueChart.data.datasets[0].backgroundColor[0]=pue<=1.3?'#00FF9D':pue<=1.5?'#FFD600':'#FF3A3A';
+  pueChart.update('none');
+
+  // 방문자
+  if(tick%45===0&&Math.random()>0.4){
+    visitors++;
+    const t=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+    vLog.push({t,count:visitors});
+    document.getElementById('m-visitors').textContent=visitors;
+    document.getElementById('m-vlog').innerHTML=
+      vLog.slice().reverse().slice(0,10).map(v=>
+        `<div class="vl-row"><span class="vl-time">${v.t}</span><span>${v.count}명</span></div>`
+      ).join('');
+  }
+
+  // 스크롤 알림 업데이트
+  const msgs=[
+    `환경 온도 ${eT}°C · 서버 온도 ${iT}°C · PUE ${pue.toFixed(3)}`,
+    `냉각 유량 ${flow}% · 흡기/배기 팬 정상 · 자연환기 제어 중`,
+    `Wall Core AI 열 최적화 진행 중 · KAIST GraphRAG 모델 연동 활성`,
+  ];
+  document.getElementById('alert-scroll-text').textContent=msgs[Math.floor(tick/15)%3];
+
+},2000);
+
+addLog('시스템 초기화 완료 · Wall Core AI 제어 시작');
+addLog('MQTT 브로커 연결 · 17채널 IoT 센서 활성');
+addLog('TFT+PPO AI 모델 로드 완료 · 냉각 최적화 시작');
+</script>
+</body>
+</html>
